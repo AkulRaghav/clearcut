@@ -1,0 +1,69 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  topicProgress TopicProgress[]
+  mockTests     MockTest[]
+}
+
+model Subject {
+  id    String @id @default(cuid())
+  name  String
+  phase String // "PRELIMS" | "MAINS"
+  order Int
+  icon  String @default("BookOpen")
+
+  topics Topic[]
+}
+
+model Topic {
+  id        String @id @default(cuid())
+  name      String
+  subjectId String
+  order     Int
+
+  subject       Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topicProgress TopicProgress[]
+}
+
+model TopicProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  topicId     String
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+}
+
+model MockTest {
+  id         String   @id @default(cuid())
+  userId     String
+  name       String
+  testDate   DateTime
+  score      Float
+  totalMarks Float
+  notes      String?
+  phase      String   @default("PRELIMS") // "PRELIMS" | "MAINS"
+  subjectTag String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

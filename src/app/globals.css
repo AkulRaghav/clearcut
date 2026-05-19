@@ -1,0 +1,154 @@
+/* src/app/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-xl border border-surface-border shadow-card;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg
+    hover:bg-brand-dark active:scale-[0.98] transition-all duration-150 shadow-sm;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-surface text-ink text-sm font-semibold rounded-lg
+    border border-surface-border hover:bg-surface-muted active:scale-[0.98] transition-all duration-150;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-4 py-2 text-ink-muted text-sm font-medium rounded-lg
+    hover:bg-surface-muted hover:text-ink active:scale-[0.98] transition-all duration-150;
+  }
+
+  .input {
+    @apply w-full px-3.5 py-2.5 text-sm border border-surface-border rounded-lg bg-white
+    placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand
+    transition-colors duration-150;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-ink-soft mb-1.5;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold;
+  }
+
+  .progress-bar {
+    @apply h-1.5 rounded-full bg-surface-muted overflow-hidden;
+  }
+
+  .progress-fill {
+    @apply h-full rounded-full bg-brand transition-all duration-700 ease-out;
+  }
+
+  .section-title {
+    @apply font-display font-700 text-xl text-ink tracking-tight;
+  }
+
+  .page-title {
+    @apply font-display font-800 text-3xl text-ink tracking-tight;
+  }
+}
+
+@layer utilities {
+  .font-700 { font-weight: 700; }
+  .font-800 { font-weight: 800; }
+  
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* Accordion content animation */
+.accordion-content {
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.25s ease;
+}
+
+.accordion-content[data-open="false"] {
+  max-height: 0;
+  opacity: 0;
+}
+
+.accordion-content[data-open="true"] {
+  max-height: 9999px;
+  opacity: 1;
+}
+
+/* Checkbox custom styling */
+.topic-checkbox {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  border: 2px solid #cbd5e1;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+  background: white;
+}
+
+.topic-checkbox:checked {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.topic-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 6px;
+  height: 9px;
+  border: 2px solid white;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+}
+
+.topic-checkbox:hover:not(:checked) {
+  border-color: #1d4ed8;
+}
