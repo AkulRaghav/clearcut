@@ -1,6 +1,6 @@
 "use client";
 // src/app/dashboard/profile/ProfileClient.tsx
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { useSession } from "next-auth/react";
 
@@ -22,6 +22,48 @@ export default function ProfileClient({ data }: { data: ProfileData }) {
   const [newPassword, setNewPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [qrCode, setQrCode] = useState<string | null>(null);
+  const [qrStats, setQrStats] = useState<Record<string, unknown> | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanResult, setScanResult] = useState<Record<string, unknown> | null>(null);
+  const [scanError, setScanError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { loadQR(); }, []);
+
+  async function loadQR() {
+    const res = await fetch("/api/profile/qr");
+    if (res.ok) { const d = await res.json(); setQrCode(d.qrCode); setQrStats(d.stats); }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setScanError("");
+    setScanResult(null);
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const scanner = new Html5Qrcode("qr-reader-hidden");
+      const result = await scanner.scanFile(file, true);
+      await scanner.clear();
+      await verifyScannedQR(result);
+    } catch {
+      setScanError("Could not read QR code from this image. Please try another.");
+    }
+  }
+
+  async function verifyScannedQR(url: string) {
+    // Extract token from URL
+    const parts = url.split("/profile/");
+    const token = parts[1] || url;
+    const res = await fetch("/api/profile/qr/verify", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    const data = await res.json();
+    if (res.ok && data.valid) { setScanResult(data.profile); setScanError(""); }
+    else { setScanError(data.error || "Invalid QR code"); setScanResult(null); }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,6 +131,81 @@ export default function ProfileClient({ data }: { data: ProfileData }) {
             <div className="text-xs text-ink-faint">total tests</div>
           </div>
         </div>
+      </div>
+
+      {/* QR Code Section */}
+      <div className="card p-5">
+        <h2 className="font-display font-700 text-sm text-ink mb-4">📱 My QR Code</h2>
+        <div className="grid sm:grid-cols-2 gap-6">
+          {/* QR Display */}
+          <div className="text-center">
+            {qrCode ? (
+              <div className="inline-block p-3 bg-white rounded-2xl shadow-sm border border-surface-border">
+                <img src={qrCode} alt="Your QR Code" className="w-48 h-48" />
+              </div>
+            ) : (
+              <div className="w-48 h-48 mx-auto bg-surface-muted rounded-2xl animate-pulse" />
+            )}
+            <p className="text-xs text-ink-faint mt-3">Share this QR to show your preparation progress</p>
+            <button onClick={loadQR} className="btn-ghost text-xs mt-2">🔄 Refresh QR</button>
+          </div>
+          {/* QR Stats */}
+          {qrStats && (
+            <div className="space-y-3">
+              <div className="text-xs text-ink-muted font-medium uppercase tracking-wide">Encoded Stats</div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm"><span className="text-ink-muted">Name</span><span className="font-medium text-ink">{String(qrStats.name)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-ink-muted">Mocks Taken</span><span className="font-medium text-ink">{String(qrStats.mocks)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-ink-muted">Avg Score</span><span className="font-medium text-brand">{String(qrStats.avgScore)}%</span></div>
+                <div className="flex justify-between text-sm"><span className="text-ink-muted">PYQs Solved</span><span className="font-medium text-ink">{String(qrStats.pyqs)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-ink-muted">Completion</span><span className="font-medium text-success">{String(qrStats.completion)}%</span></div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* QR Scanner Section */}
+      <div className="card p-5">
+        <h2 className="font-display font-700 text-sm text-ink mb-4">🔍 Scan QR Code</h2>
+        <p className="text-xs text-ink-muted mb-4">Scan another student's QR to view their preparation summary.</p>
+        <div className="flex flex-wrap gap-3">
+          <button onClick={() => fileInputRef.current?.click()} className="btn-secondary text-xs">
+            📁 Upload from Files
+          </button>
+          <button onClick={() => fileInputRef.current?.click()} className="btn-secondary text-xs">
+            🖼️ Choose from Gallery
+          </button>
+          <button onClick={() => setShowScanner(!showScanner)} className="btn-primary text-xs">
+            📷 Use Camera
+          </button>
+        </div>
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+        <div id="qr-reader-hidden" className="hidden" />
+
+        {showScanner && (
+          <div className="mt-4 p-4 bg-surface-muted rounded-xl text-center">
+            <p className="text-sm text-ink-muted mb-2">Camera scanning requires HTTPS in production.</p>
+            <p className="text-xs text-ink-faint">For now, use "Upload from Files" to scan a QR code image.</p>
+          </div>
+        )}
+
+        {scanError && (
+          <div className="mt-4 p-3 bg-danger-faint border border-danger/20 rounded-xl text-sm text-danger">{scanError}</div>
+        )}
+
+        {scanResult && (
+          <div className="mt-4 p-4 bg-success-faint border border-success/20 rounded-xl">
+            <div className="text-sm font-semibold text-success mb-2">✅ QR Verified Successfully</div>
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between"><span className="text-ink-muted">Name</span><span className="font-medium">{String(scanResult.name)}</span></div>
+              <div className="flex justify-between"><span className="text-ink-muted">Mocks</span><span>{String(scanResult.mocks)}</span></div>
+              <div className="flex justify-between"><span className="text-ink-muted">Avg Score</span><span>{String(scanResult.avgScore)}%</span></div>
+              <div className="flex justify-between"><span className="text-ink-muted">PYQs Solved</span><span>{String(scanResult.pyqs)}</span></div>
+              <div className="flex justify-between"><span className="text-ink-muted">Completion</span><span>{String(scanResult.completion)}%</span></div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Account info */}

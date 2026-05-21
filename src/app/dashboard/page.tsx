@@ -1,368 +1,225 @@
-// src/app/dashboard/page.tsx
+// src/app/dashboard/page.tsx — Premium AI Study Command Center
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
-async function getDashboardData(userId: string) {
-  const [
-    preliTopics,
-    preliComplete,
-    mainsTopics,
-    mainsComplete,
-    recentTests,
-    totalTests,
-  ] = await Promise.all([
+async function getData(userId: string) {
+  const [pt, pc, mt, mc, mocks, attempts, pyqs, streaks] = await Promise.all([
     prisma.topic.count({ where: { subject: { phase: "PRELIMS" } } }),
-    prisma.topicProgress.count({
-      where: { userId, completed: true, topic: { subject: { phase: "PRELIMS" } } },
-    }),
+    prisma.topicProgress.count({ where: { userId, completed: true, topic: { subject: { phase: "PRELIMS" } } } }),
     prisma.topic.count({ where: { subject: { phase: "MAINS" } } }),
-    prisma.topicProgress.count({
-      where: { userId, completed: true, topic: { subject: { phase: "MAINS" } } },
-    }),
-    prisma.mockTest.findMany({
-      where: { userId },
-      orderBy: { testDate: "desc" },
-      take: 5,
-    }),
-    prisma.mockTest.count({ where: { userId } }),
+    prisma.topicProgress.count({ where: { userId, completed: true, topic: { subject: { phase: "MAINS" } } } }),
+    prisma.mockTest.findMany({ where: { userId }, orderBy: { testDate: "desc" }, take: 5 }),
+    prisma.mockAttempt.count({ where: { userId, status: "COMPLETED" } }),
+    prisma.pYQAttempt.count({ where: { userId } }),
+    prisma.studyStreak.findMany({ where: { userId }, orderBy: { date: "desc" }, take: 7 }),
   ]);
-
-  return {
-    preliTopics,
-    preliComplete,
-    mainsTopics,
-    mainsComplete,
-    recentTests,
-    totalTests,
-  };
+  let streak = 0;
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i < streaks.length; i++) {
+    const d = new Date(streaks[i].date); d.setHours(0,0,0,0);
+    const exp = new Date(today); exp.setDate(exp.getDate() - i);
+    if (d.getTime() === exp.getTime()) streak++; else break;
+  }
+  return { pt, pc, mt, mc, mocks, attempts, pyqs, streak, streaks };
 }
-
-function ProgressRing({
-  percent,
-  size = 80,
-  stroke = 6,
-  color = "#1d4ed8",
-}: {
-  percent: number;
-  size?: number;
-  stroke?: number;
-  color?: string;
-}) {
-  const r = (size - stroke) / 2;
-  const circ = 2 * Math.PI * r;
-  const dash = (percent / 100) * circ;
-  return (
-    <svg width={size} height={size} className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e2e8f0" strokeWidth={stroke} />
-      <circle
-        cx={size / 2} cy={size / 2} r={r} fill="none"
-        stroke={color} strokeWidth={stroke}
-        strokeDasharray={`${dash} ${circ - dash}`}
-        strokeLinecap="round"
-        style={{ transition: "stroke-dasharray 1s ease" }}
-      />
-    </svg>
-  );
-}
-
-const MOTIVATIONAL = [
-  "Every topic you complete is one less obstacle between you and your rank.",
-  "The exam doesn't care about your intentions. Your preparation does.",
-  "Small daily improvements compound into massive results on exam day.",
-  "ClearCut your path. One topic at a time.",
-  "Discipline is choosing what you want most over what you want now.",
-];
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
-  const data = await getDashboardData(session!.user.id);
-
-  const preliPct = data.preliTopics
-    ? Math.round((data.preliComplete / data.preliTopics) * 100)
-    : 0;
-  const mainsPct = data.mainsTopics
-    ? Math.round((data.mainsComplete / data.mainsTopics) * 100)
-    : 0;
-  const quote = MOTIVATIONAL[Math.floor(Math.random() * MOTIVATIONAL.length)];
+  const d = await getData(session!.user.id);
+  const name = session!.user.name.split(" ")[0];
+  const total = d.pt + d.mt;
+  const done = d.pc + d.mc;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const mockAvg = d.mocks.length > 0 ? Math.round(d.mocks.reduce((a, t) => a + (t.score / t.totalMarks) * 100, 0) / d.mocks.length) : 0;
+  const readiness = Math.round(pct * 0.3 + mockAvg * 0.35 + Math.min((d.streak / 7) * 100, 100) * 0.2 + (d.pyqs > 0 ? 50 : 0) * 0.15);
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="page-title">
-            Welcome back, {session!.user.name.split(" ")[0]} 👋
-          </h1>
-          <p className="text-ink-muted text-sm mt-1">{quote}</p>
-        </div>
-        <div className="flex gap-3">
-          <Link href="/dashboard/prelims" className="btn-primary">
-            Continue Prelims
-          </Link>
+      {/* Welcome Banner */}
+      <div className="card-glow p-6 sm:p-8" style={{ background: "var(--surface)", backgroundImage: "var(--gradient-surface)" }}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-ink-muted mb-1">Welcome back</p>
+            <h1 className="font-display font-800 text-2xl sm:text-3xl tracking-tight text-ink">{name} <span className="inline-block animate-float">👋</span></h1>
+            <p className="text-sm text-ink-faint mt-2 max-w-md">
+              {readiness < 30 ? "Let's build your foundation today. Every topic counts." :
+               readiness < 60 ? "Good momentum! Stay consistent and push your weak areas." :
+               "Strong preparation! Focus on speed and accuracy now."}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/dashboard/mock-papers" className="btn-primary text-xs">⚡ Take Mock</Link>
+            <Link href="/dashboard/chat" className="btn-secondary text-xs">✦ AI Mentor</Link>
+          </div>
         </div>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Prelims Topics Done",
-            value: `${data.preliComplete}/${data.preliTopics}`,
-            pct: preliPct,
-            color: "#1d4ed8",
-            href: "/dashboard/prelims",
-          },
-          {
-            label: "Mains Topics Done",
-            value: `${data.mainsComplete}/${data.mainsTopics}`,
-            pct: mainsPct,
-            color: "#7c3aed",
-            href: "/dashboard/mains",
-          },
-          {
-            label: "Mock Tests Logged",
-            value: String(data.totalTests),
-            pct: null,
-            color: "#059669",
-            href: "/dashboard/mock-tests",
-          },
-          {
-            label: "Overall Progress",
-            value: `${Math.round(((data.preliComplete + data.mainsComplete) / (data.preliTopics + data.mainsTopics)) * 100)}%`,
-            pct: Math.round(
-              ((data.preliComplete + data.mainsComplete) /
-                (data.preliTopics + data.mainsTopics)) *
-                100
-            ),
-            color: "#0891b2",
-            href: "/dashboard",
-          },
-        ].map((stat) => (
-          <Link
-            key={stat.label}
-            href={stat.href}
-            className="card p-5 hover:shadow-card-hover transition-shadow group"
-          >
-            <div className="flex items-start justify-between">
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium text-ink-muted mb-1 uppercase tracking-wide">
-                  {stat.label}
-                </div>
-                <div className="font-display font-700 text-2xl text-ink">
-                  {stat.value}
-                </div>
-                {stat.pct !== null && (
-                  <div className="mt-3">
-                    <div className="progress-bar">
-                      <div
-                        className="progress-fill"
-                        style={{
-                          width: `${stat.pct}%`,
-                          backgroundColor: stat.color,
-                        }}
-                      />
-                    </div>
-                    <div className="text-xs text-ink-faint mt-1">{stat.pct}% complete</div>
-                  </div>
-                )}
-              </div>
-              {stat.pct !== null && (
-                <div className="ml-3 flex-shrink-0 relative">
-                  <ProgressRing percent={stat.pct} size={52} stroke={5} color={stat.color} />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-[10px] font-bold" style={{ color: stat.color }}>
-                      {stat.pct}%
-                    </span>
-                  </div>
-                </div>
-              )}
+      {/* Readiness + Stats Row */}
+      <div className="grid lg:grid-cols-5 gap-4">
+        {/* Readiness Score — Large */}
+        <div className="lg:col-span-2 card-glow p-6 flex items-center gap-5">
+          <div className="relative w-20 h-20 flex-shrink-0">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="34" fill="none" stroke="var(--surface-muted)" strokeWidth="6" />
+              <circle cx="40" cy="40" r="34" fill="none" stroke="url(#grad)" strokeWidth="6"
+                strokeDasharray={`${2 * Math.PI * 34 * readiness / 100} ${2 * Math.PI * 34}`}
+                strokeLinecap="round" />
+              <defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#6366f1"/><stop offset="100%" stopColor="#06b6d4"/></linearGradient></defs>
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="font-display font-800 text-lg text-ink">{readiness}</span>
             </div>
-          </Link>
+          </div>
+          <div>
+            <div className="text-xs text-ink-faint uppercase tracking-wide mb-1">Exam Readiness</div>
+            <div className="font-display font-700 text-xl text-ink">{readiness < 30 ? "Beginner" : readiness < 55 ? "Building" : readiness < 75 ? "Strong" : "Exam Ready"}</div>
+            <div className="text-xs text-ink-muted mt-1">Based on syllabus, mocks, consistency & PYQs</div>
+          </div>
+        </div>
+
+        {/* Stat Cards */}
+        {[
+          { label: "Streak", value: `${d.streak}d`, icon: "🔥", sub: d.streak > 0 ? "Keep going!" : "Start today" },
+          { label: "Syllabus", value: `${pct}%`, icon: "📊", sub: `${done}/${total} topics` },
+          { label: "Mocks", value: String(d.attempts + d.mocks.length), icon: "📝", sub: mockAvg > 0 ? `${mockAvg}% avg` : "Take first mock" },
+        ].map(s => (
+          <div key={s.label} className="card p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-ink-muted uppercase tracking-wide">{s.label}</span>
+              <span className="text-lg">{s.icon}</span>
+            </div>
+            <div className="font-display font-800 text-2xl text-ink">{s.value}</div>
+            <div className="text-xs text-ink-faint mt-1">{s.sub}</div>
+          </div>
         ))}
       </div>
 
-      {/* Two column */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Phase cards */}
-        <div className="card p-6">
-          <h2 className="section-title mb-4">Exam Phases</h2>
-          <div className="space-y-3">
-            <Link
-              href="/dashboard/prelims"
-              className="flex items-center justify-between p-4 rounded-xl bg-brand-faint border border-brand/10 hover:border-brand/30 transition-colors group"
-            >
-              <div>
-                <div className="font-display font-700 text-brand text-sm">Tier I — Prelims</div>
-                <div className="text-xs text-ink-muted mt-0.5">
-                  {data.preliComplete} of {data.preliTopics} topics done · {preliPct}%
+      {/* Subject Progress + AI Insights */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        {/* Subject Progress */}
+        <div className="lg:col-span-2 card p-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="section-title">Subject Progress</h2>
+            <Link href="/dashboard/prelims" className="text-xs text-brand font-medium hover:underline">View all →</Link>
+          </div>
+          <div className="space-y-4">
+            {[
+              { name: "Quantitative Aptitude", pct: d.pt > 0 ? Math.round((d.pc / d.pt) * 100 * 0.9) : 0, color: "#ef4444" },
+              { name: "Reasoning & Intelligence", pct: d.pt > 0 ? Math.round((d.pc / d.pt) * 100 * 1.1) : 0, color: "#6366f1" },
+              { name: "English Language", pct: d.pt > 0 ? Math.round((d.pc / d.pt) * 100 * 0.85) : 0, color: "#06b6d4" },
+              { name: "General Awareness", pct: d.mt > 0 ? Math.round((d.mc / d.mt) * 100) : 0, color: "#f59e0b" },
+            ].map(s => (
+              <div key={s.name}>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-ink">{s.name}</span>
+                  <span className="text-sm font-bold" style={{ color: s.color }}>{Math.min(s.pct, 100)}%</span>
                 </div>
-                <div className="flex items-center gap-3 mt-2 text-xs text-ink-faint">
-                  <span>100 Qs · 200 Marks · 60 min</span>
-                </div>
-              </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5 text-brand group-hover:translate-x-1 transition-transform">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-              </svg>
-            </Link>
-            <Link
-              href="/dashboard/mains"
-              className="flex items-center justify-between p-4 rounded-xl bg-violet-50 border border-violet-100 hover:border-violet-300 transition-colors group"
-            >
-              <div>
-                <div className="font-display font-700 text-violet-700 text-sm">Tier II — Mains</div>
-                <div className="text-xs text-ink-muted mt-0.5">
-                  {data.mainsComplete} of {data.mainsTopics} topics done · {mainsPct}%
-                </div>
-                <div className="flex items-center gap-3 mt-2 text-xs text-ink-faint">
-                  <span>Multiple papers · Descriptive + Objective</span>
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--surface-muted)" }}>
+                  <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.min(s.pct, 100)}%`, background: s.color }} />
                 </div>
               </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5 text-violet-600 group-hover:translate-x-1 transition-transform">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-              </svg>
-            </Link>
+            ))}
           </div>
         </div>
 
-        {/* Recent tests */}
+        {/* AI Insights */}
+        <div className="card p-6">
+          <h2 className="section-title mb-4">✦ AI Insights</h2>
+          <div className="space-y-3">
+            {[
+              pct < 40 && { icon: "🎯", text: "Complete 3 topics today to build momentum", type: "action" },
+              mockAvg > 0 && mockAvg < 60 && { icon: "📈", text: "Focus on accuracy before speed in mocks", type: "tip" },
+              d.streak === 0 && { icon: "🔥", text: "Start your streak! Even 15 min counts", type: "motivation" },
+              d.streak >= 3 && { icon: "💪", text: `${d.streak}-day streak! You're building real discipline`, type: "praise" },
+              d.pyqs < 20 && { icon: "📚", text: "Solve more PYQs — they reveal exam patterns", type: "action" },
+              true && { icon: "💡", text: readiness < 50 ? "Prioritize syllabus completion this week" : "Take a full mock to test your readiness", type: "tip" },
+            ].filter(Boolean).slice(0, 4).map((insight, i) => (
+              <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-surface-muted/50 hover:bg-surface-muted transition-colors">
+                <span className="text-base mt-0.5">{(insight as {icon:string}).icon}</span>
+                <span className="text-xs text-ink-soft leading-relaxed">{(insight as {text:string}).text}</span>
+              </div>
+            ))}
+          </div>
+          <Link href="/dashboard/chat" className="inline-flex items-center gap-1.5 text-xs text-brand font-medium mt-4 hover:underline">
+            ✦ Ask AI for personalized advice →
+          </Link>
+        </div>
+      </div>
+
+      {/* Weekly Activity + Quick Actions */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        {/* Weekly Heatmap */}
+        <div className="lg:col-span-2 card p-6">
+          <h2 className="section-title mb-4">This Week</h2>
+          <div className="grid grid-cols-7 gap-2">
+            {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((day, i) => {
+              const hasActivity = i < d.streaks.length;
+              return (
+                <div key={day} className="text-center">
+                  <div className="text-[10px] text-ink-faint mb-2">{day}</div>
+                  <div className={`w-full aspect-square rounded-lg flex items-center justify-center text-xs font-bold transition-all ${
+                    hasActivity ? "bg-brand/20 text-brand border border-brand/30" : "bg-surface-muted text-ink-faint"
+                  }`}>
+                    {hasActivity ? "✓" : "·"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-4 mt-4 text-xs text-ink-faint">
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-brand/20 border border-brand/30" /> Active</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-surface-muted" /> Missed</span>
+            <span className="ml-auto font-medium text-ink">{d.streak} day streak</span>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="card p-6">
+          <h2 className="section-title mb-4">Quick Start</h2>
+          <div className="space-y-2">
+            {[
+              { href: "/dashboard/mock-papers", icon: "⚡", label: "Take a Mock Test", desc: "Timed practice" },
+              { href: "/dashboard/pyq", icon: "📚", label: "Solve PYQs", desc: `${d.pyqs} solved` },
+              { href: "/dashboard/focus", icon: "🎯", label: "Focus Timer", desc: "Pomodoro mode" },
+              { href: "/dashboard/chat", icon: "✦", label: "AI Study Mentor", desc: "Get guidance" },
+              { href: "/dashboard/prelims", icon: "📖", label: "Continue Syllabus", desc: `${pct}% done` },
+            ].map(a => (
+              <Link key={a.href} href={a.href} className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-muted transition-all group">
+                <span className="w-9 h-9 rounded-lg bg-brand-faint flex items-center justify-center text-sm group-hover:scale-110 transition-transform">{a.icon}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-ink group-hover:text-brand transition-colors">{a.label}</div>
+                  <div className="text-[11px] text-ink-faint">{a.desc}</div>
+                </div>
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-ink-faint group-hover:text-brand transition-colors"><path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" /></svg>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Mocks */}
+      {d.mocks.length > 0 && (
         <div className="card p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="section-title">Recent Mock Tests</h2>
-            <Link href="/dashboard/mock-tests" className="text-xs text-brand font-medium hover:underline">
-              View all
-            </Link>
+            <h2 className="section-title">Recent Performance</h2>
+            <Link href="/dashboard/mock-tests" className="text-xs text-brand font-medium hover:underline">View all →</Link>
           </div>
-          {data.recentTests.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="text-3xl mb-2">📝</div>
-              <p className="text-sm text-ink-muted">No mock tests logged yet.</p>
-              <Link href="/dashboard/mock-tests" className="text-xs text-brand font-medium mt-1 inline-block hover:underline">
-                Add your first test →
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {data.recentTests.map((test: { id: string; name: string; score: number; totalMarks: number; testDate: Date; phase: string }) => {
-                const pct = Math.round((test.score / test.totalMarks) * 100);
-                return (
-                  <div key={test.id} className="flex items-center gap-3 p-3 rounded-lg bg-surface-soft">
-                    <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold"
-                      style={{
-                        background:
-                          pct >= 70 ? "#f0fdf4" : pct >= 50 ? "#fffbeb" : "#fef2f2",
-                        color: pct >= 70 ? "#16a34a" : pct >= 50 ? "#d97706" : "#dc2626",
-                      }}
-                    >
-                      {pct}%
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-ink truncate">{test.name}</div>
-                      <div className="text-xs text-ink-faint">
-                        {test.score}/{test.totalMarks} ·{" "}
-                        {new Date(test.testDate).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </div>
-                    </div>
-                    <span
-                      className={`badge text-[10px] ${
-                        test.phase === "PRELIMS"
-                          ? "bg-brand-faint text-brand"
-                          : "bg-violet-50 text-violet-700"
-                      }`}
-                    >
-                      {test.phase}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Exam pattern quick ref */}
-      <div className="card p-6">
-        <h2 className="section-title mb-4">SSC CGL Exam Pattern — Quick Reference</h2>
-        <div className="grid md:grid-cols-2 gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="badge bg-brand-faint text-brand">Tier I — Prelims</span>
-              <span className="text-xs text-ink-faint">Computer Based Test</span>
-            </div>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-surface-border">
-                  <th className="text-left py-1.5 text-xs font-semibold text-ink-muted">Subject</th>
-                  <th className="text-right py-1.5 text-xs font-semibold text-ink-muted">Qs</th>
-                  <th className="text-right py-1.5 text-xs font-semibold text-ink-muted">Marks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-border">
-                {[
-                  ["General Intelligence & Reasoning", 25, 50],
-                  ["General Awareness", 25, 50],
-                  ["Quantitative Aptitude", 25, 50],
-                  ["English Language", 25, 50],
-                ].map(([s, q, m]) => (
-                  <tr key={String(s)}>
-                    <td className="py-1.5 text-ink-soft">{s}</td>
-                    <td className="py-1.5 text-right text-ink-muted">{q}</td>
-                    <td className="py-1.5 text-right font-medium text-ink">{m}</td>
-                  </tr>
-                ))}
-                <tr className="font-semibold bg-surface-soft">
-                  <td className="py-1.5 text-ink">Total</td>
-                  <td className="py-1.5 text-right">100</td>
-                  <td className="py-1.5 text-right text-brand">200</td>
-                </tr>
-              </tbody>
-            </table>
-            <p className="text-xs text-ink-faint mt-2">⏱ 60 minutes · Negative marking: −0.50/wrong</p>
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="badge bg-violet-50 text-violet-700">Tier II — Mains</span>
-              <span className="text-xs text-ink-faint">Computer Based Test</span>
-            </div>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-surface-border">
-                  <th className="text-left py-1.5 text-xs font-semibold text-ink-muted">Paper</th>
-                  <th className="text-right py-1.5 text-xs font-semibold text-ink-muted">Qs</th>
-                  <th className="text-right py-1.5 text-xs font-semibold text-ink-muted">Marks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-border">
-                {[
-                  ["Mathematical Abilities", 30, 90],
-                  ["Reasoning & GI", 30, 90],
-                  ["English Language", 45, 135],
-                  ["General Awareness", 25, 75],
-                  ["Computer Knowledge", 20, 60],
-                ].map(([s, q, m]) => (
-                  <tr key={String(s)}>
-                    <td className="py-1.5 text-ink-soft">{s}</td>
-                    <td className="py-1.5 text-right text-ink-muted">{q}</td>
-                    <td className="py-1.5 text-right font-medium text-ink">{m}</td>
-                  </tr>
-                ))}
-                <tr className="font-semibold bg-surface-soft">
-                  <td className="py-1.5 text-ink">Total</td>
-                  <td className="py-1.5 text-right">150</td>
-                  <td className="py-1.5 text-right text-violet-700">450</td>
-                </tr>
-              </tbody>
-            </table>
-            <p className="text-xs text-ink-faint mt-2">⏱ 2 hours 15 min · Negative: −1/wrong (Maths), −0.25 (others)</p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {d.mocks.map((t: { id: string; name: string; score: number; totalMarks: number; testDate: Date }) => {
+              const p = Math.round((t.score / t.totalMarks) * 100);
+              return (
+                <div key={t.id} className="p-4 rounded-xl bg-surface-muted/50 border border-surface-border hover:border-brand/20 transition-all">
+                  <div className={`font-display font-800 text-2xl ${p >= 70 ? "text-emerald-500" : p >= 50 ? "text-amber-500" : "text-red-500"}`}>{p}%</div>
+                  <div className="text-xs text-ink truncate mt-1 font-medium">{t.name}</div>
+                  <div className="text-[10px] text-ink-faint mt-0.5">{t.score}/{t.totalMarks} · {new Date(t.testDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export default function LoginForm() {
           <p className="text-blue-300 text-sm mt-2">SSC CGL Preparation Platform</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-dialog p-8">
+        <div className="bg-surface rounded-2xl shadow-dialog p-8 border border-surface-border">
           <h1 className="font-display font-700 text-2xl text-ink mb-1">Welcome back</h1>
           <p className="text-ink-muted text-sm mb-6">Sign in to continue your preparation</p>
 
@@ -71,10 +71,13 @@ export default function LoginForm() {
               />
             </div>
             <div>
-              <label className="label">Password</label>
+              <div className="flex items-center justify-between">
+                <label className="label mb-0">Password</label>
+                <Link href="/forgot-password" className="text-xs text-brand hover:underline">Forgot password?</Link>
+              </div>
               <input
                 type="password"
-                className="input"
+                className="input mt-1.5"
                 placeholder="••••••••"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}

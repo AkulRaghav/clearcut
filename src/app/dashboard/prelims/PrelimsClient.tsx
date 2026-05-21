@@ -58,14 +58,46 @@ export default function PrelimsClient({
         </div>
       </div>
 
-      {/* Tips banner */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
+      {/* Exam Pattern Table */}
+      <div className="card p-5">
+        <h2 className="font-display font-700 text-sm text-ink mb-3">Tier I — Exam Pattern (Official)</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-surface-border">
+                <th className="text-left py-2 text-xs font-semibold text-ink-muted">Section</th>
+                <th className="text-right py-2 text-xs font-semibold text-ink-muted">Questions</th>
+                <th className="text-right py-2 text-xs font-semibold text-ink-muted">Marks</th>
+                <th className="text-right py-2 text-xs font-semibold text-ink-muted">Time</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border/60 text-ink-soft">
+              <tr><td className="py-2">General Intelligence & Reasoning</td><td className="text-right">25</td><td className="text-right">50</td><td className="text-right" rowSpan={4}><span className="text-brand font-medium">60 min</span></td></tr>
+              <tr><td className="py-2">General Awareness</td><td className="text-right">25</td><td className="text-right">50</td></tr>
+              <tr><td className="py-2">Quantitative Aptitude</td><td className="text-right">25</td><td className="text-right">50</td></tr>
+              <tr><td className="py-2">English Comprehension</td><td className="text-right">25</td><td className="text-right">50</td></tr>
+              <tr className="font-semibold bg-surface-muted">
+                <td className="py-2">Total</td><td className="text-right">100</td><td className="text-right text-brand">200</td><td className="text-right">60 min</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 space-y-1">
+          <p className="text-xs text-ink-faint">❌ Negative marking: −0.50 for each wrong answer</p>
+          <p className="text-xs text-ink-faint">🌐 Language: English & Hindi (except English Comprehension section)</p>
+          <p className="text-xs text-ink-faint">💻 Mode: Computer Based Test (CBT) — Online only</p>
+        </div>
+      </div>
+
+      {/* Strategy tip */}
+      <div className="bg-brand-faint border border-brand/20 rounded-xl px-4 py-3 flex items-start gap-3">
         <span className="text-xl mt-0.5">💡</span>
         <div>
-          <div className="text-sm font-semibold text-amber-900">Prelims Strategy</div>
-          <div className="text-xs text-amber-800 mt-0.5">
-            Tick a topic only when you can confidently solve exam-level questions. Focus on Quant
-            and Reasoning first — they have the highest scoring potential with practice.
+          <div className="text-sm font-semibold text-ink">Prelims Strategy</div>
+          <div className="text-xs text-ink-muted mt-0.5">
+            <strong>Attempt order:</strong> Start with your strongest section to build confidence and save time.
+            Most toppers attempt Reasoning → Quant → English → GK. Skip uncertain GK questions — guessing costs −0.50.
+            Target: Attempt 85-90 questions with 85%+ accuracy for a safe score of 150+.
           </div>
         </div>
       </div>

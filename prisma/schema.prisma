@@ -4,22 +4,84 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
+// ─── USER ───────────────────────────────────────────────────────────────────────
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  phone         String?  @unique
+  passwordHash  String
+  emailVerified Boolean  @default(false)
+  phoneVerified Boolean  @default(false)
+  status        String   @default("ACTIVE") // "ACTIVE" | "SUSPENDED"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  topicProgress TopicProgress[]
-  mockTests     MockTest[]
+  topicProgress    TopicProgress[]
+  mockTests        MockTest[]
+  mockAttempts     MockAttempt[]
+  pyqAttempts      PYQAttempt[]
+  chatSessions     ChatSession[]
+  studyStreaks     StudyStreak[]
+  recommendations  Recommendation[]
+  preference       UserPreference?
+  verifyTokens     VerificationToken[]
+  resetTokens      PasswordResetToken[]
+  otps             PhoneOtp[]
+
+  @@index([email])
+  @@index([phone])
 }
 
+// ─── VERIFICATION & AUTH ────────────────────────────────────────────────────────
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  type      String    @default("EMAIL") // "EMAIL" | "PHONE_CHANGE" | "EMAIL_CHANGE"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+model PhoneOtp {
+  id        String    @id @default(cuid())
+  userId    String
+  otpHash   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── SYLLABUS ───────────────────────────────────────────────────────────────────
 model Subject {
   id    String @id @default(cuid())
   name  String
@@ -28,6 +90,8 @@ model Subject {
   icon  String @default("BookOpen")
 
   topics Topic[]
+
+  @@index([phase])
 }
 
 model Topic {
@@ -38,6 +102,8 @@ model Topic {
 
   subject       Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   topicProgress TopicProgress[]
+
+  @@index([subjectId])
 }
 
 model TopicProgress {
@@ -51,8 +117,10 @@ model TopicProgress {
   topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@unique([userId, topicId])
+  @@index([userId])
 }
 
+// ─── MOCK TESTS (existing simple logging) ───────────────────────────────────────
 model MockTest {
   id         String   @id @default(cuid())
   userId     String
@@ -61,9 +129,204 @@ model MockTest {
   score      Float
   totalMarks Float
   notes      String?
-  phase      String   @default("PRELIMS") // "PRELIMS" | "MAINS"
+  phase      String   @default("PRELIMS")
   subjectTag String?
   createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, phase])
+}
+
+// ─── MOCK PAPER SYSTEM ──────────────────────────────────────────────────────────
+model MockPaper {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  category    String   // "QUANT" | "REASONING" | "ENGLISH" | "GK" | "FULL_LENGTH"
+  difficulty  String   // "EASY" | "MEDIUM" | "HARD"
+  duration    Int      // in minutes
+  totalMarks  Float
+  negativeMarking Float @default(0.5)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  questions MockQuestion[]
+  attempts  MockAttempt[]
+
+  @@index([category, difficulty])
+}
+
+model MockQuestion {
+  id          String  @id @default(cuid())
+  paperId     String
+  questionNo  Int
+  question    String
+  optionA     String
+  optionB     String
+  optionC     String
+  optionD     String
+  correctAns  String  // "A" | "B" | "C" | "D"
+  explanation String?
+  topic       String?
+  difficulty  String  @default("MEDIUM")
+  marks       Float   @default(2)
+
+  paper   MockPaper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  answers MockAnswer[]
+
+  @@index([paperId])
+}
+
+model MockAttempt {
+  id            String    @id @default(cuid())
+  userId        String
+  paperId       String
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+  score         Float?
+  totalMarks    Float?
+  correct       Int       @default(0)
+  incorrect     Int       @default(0)
+  unanswered    Int       @default(0)
+  timeTaken     Int?      // seconds
+  status        String    @default("IN_PROGRESS") // "IN_PROGRESS" | "COMPLETED" | "ABANDONED"
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paper   MockPaper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  answers MockAnswer[]
+
+  @@index([userId, paperId])
+  @@index([userId, status])
+}
+
+model MockAnswer {
+  id          String  @id @default(cuid())
+  attemptId   String
+  questionId  String
+  selectedAns String? // "A" | "B" | "C" | "D" | null (unanswered)
+  isCorrect   Boolean @default(false)
+  isBookmarked Boolean @default(false)
+  timeTaken   Int?    // seconds spent on this question
+
+  attempt  MockAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question MockQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+// ─── PYQ SYSTEM ─────────────────────────────────────────────────────────────────
+model PYQ {
+  id          String   @id @default(cuid())
+  year        Int
+  question    String
+  optionA     String
+  optionB     String
+  optionC     String
+  optionD     String
+  correctAns  String   // "A" | "B" | "C" | "D"
+  explanation String?
+  subject     String
+  topic       String
+  difficulty  String   @default("MEDIUM")
+  phase       String   @default("PRELIMS")
+  tags        String   @default("[]") // JSON array stored as string for SQLite
+  createdAt   DateTime @default(now())
+
+  attempts PYQAttempt[]
+
+  @@index([year, subject])
+  @@index([subject, topic])
+  @@index([phase])
+}
+
+model PYQAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  pyqId       String
+  selectedAns String?
+  isCorrect   Boolean  @default(false)
+  status      String   @default("UNSOLVED") // "SOLVED" | "UNSOLVED" | "REVISION" | "IMPORTANT"
+  attemptedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pyq  PYQ  @relation(fields: [pyqId], references: [id], onDelete: Cascade)
+
+  @@index([userId, pyqId])
+  @@index([userId, status])
+}
+
+// ─── AI CHATBOT ─────────────────────────────────────────────────────────────────
+model ChatSession {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("New Chat")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages ChatMessage[]
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String   // "user" | "assistant"
+  content   String
+  intent    String?  // detected intent type
+  feedback  Int      @default(0) // -1 = not helpful, 0 = no feedback, 1 = helpful
+  feedbackNote String? // "too_short" | "too_long" | "too_generic" | "not_relevant" | "perfect"
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+// ─── USER PREFERENCES (for personalization) ─────────────────────────────────────
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  preferredLength String @default("medium") // "short" | "medium" | "detailed"
+  preferredLevel  String @default("intermediate") // "beginner" | "intermediate" | "advanced"
+  studyGoal       String? // "prelims" | "mains" | "both"
+  examDate        String? // target exam date
+  dailyHours      Int     @default(4)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── STUDY TRACKING ─────────────────────────────────────────────────────────────
+model StudyStreak {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  minutes   Int      @default(0)
+  activities Int     @default(0) // number of actions (topics completed, mocks taken, etc.)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+// ─── RECOMMENDATIONS ────────────────────────────────────────────────────────────
+model Recommendation {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // "WEAK_TOPIC" | "REVISION" | "PRIORITY" | "MOTIVATION" | "PREDICTION"
+  title     String
+  message   String
+  priority  Int      @default(0) // higher = more urgent
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
 }

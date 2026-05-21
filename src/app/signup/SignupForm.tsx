@@ -55,7 +55,7 @@ export default function SignupForm() {
           <p className="text-blue-300 text-sm mt-2">SSC CGL Preparation Platform</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-dialog p-8">
+        <div className="bg-surface rounded-2xl shadow-dialog p-8 border border-surface-border">
           <h1 className="font-display font-700 text-2xl text-ink mb-1">Start your journey</h1>
           <p className="text-ink-muted text-sm mb-6">Create your free ClearCut account</p>
 
