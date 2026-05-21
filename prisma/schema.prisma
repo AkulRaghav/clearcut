@@ -13,7 +13,7 @@ model User {
   id            String   @id @default(cuid())
   email         String   @unique
   name          String
-  phone         String?  @unique
+  phone         String?
   passwordHash  String
   emailVerified Boolean  @default(false)
   phoneVerified Boolean  @default(false)
@@ -34,7 +34,6 @@ model User {
   otps             PhoneOtp[]
 
   @@index([email])
-  @@index([phone])
 }
 
 // ─── VERIFICATION & AUTH ────────────────────────────────────────────────────────
